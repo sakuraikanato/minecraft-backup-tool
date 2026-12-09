@@ -32,10 +32,6 @@ pub enum Request {
         path: Option<PathBuf>,
         config: Option<ServerConfigUpdate>
     },
-    #[serde(rename = "update_option")]
-    GetConfig {
-        server_id: i32,
-    },
     #[serde(rename = "delete")]
     Delete {
         server_id: i32

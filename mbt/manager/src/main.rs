@@ -16,8 +16,12 @@ use tokio::{
 };
 
 use protocol::types::{ self, MmsError, Request, ResServer, Response, Server, ServerConfig, ServerConfigUpdate, State, StdIo };
+
 mod managers;
+mod server_process;
+
 use managers::Manager;
+
 
 use std::{collections::HashMap, fmt::Debug, path::Path, process::Stdio};
 use tokio_util::codec::{FramedRead, LinesCodec};
@@ -34,22 +38,6 @@ use interprocess::local_socket::{
 
 static CURRENT_NUM: AtomicI32 = AtomicI32::new(-1);
 
-
-fn start_subprocess(ip: &str) -> Result<StdIo, std::io::Error> {
-	let mut child = Command::new("ping")
-		.arg(ip)
-		.stdin(Stdio::piped())
-		.stdout(Stdio::piped())
-		.stderr(Stdio::piped())
-		.spawn()
-		.expect("failed to execute process");
-
-	let stdin = child.stdin.take().unwrap();
-	let stdout = child.stdout.take().unwrap();
-	let stderr = child.stderr.take().unwrap();
-	let stdio: StdIo = StdIo {stdin, stdout, stderr};
-	Ok(stdio)
-}
 
 async fn read_line(stdout: ChildStdout) {
 	let mut reader = FramedRead::new(stdout, LinesCodec::new());
@@ -191,6 +179,9 @@ async fn main() -> Result<(), tokio::io::Error> {
 					}
 				};
 			},
+			Request::Start { server_id } {
+				
+			}
 			_ => {
 				println!("不正、または未実装のコマンドです");
 			}
