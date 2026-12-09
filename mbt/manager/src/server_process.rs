@@ -4,9 +4,9 @@ use tokio::{
   process::{ Command },
 };
 
-use protocol::types::{Server, ServerConfig, StdIo};
+use protocol::types::{self, Server, StdIo};
 
-pub fn start_subprocess(server: Server) -> Result<StdIo, std::io::Error> {
+pub fn start_subprocess(server: Server) -> types::Result<StdIo> {
   let config = &server.config;
   let java_path = match &config.java_path {
       Some(v) => v,
@@ -22,12 +22,24 @@ pub fn start_subprocess(server: Server) -> Result<StdIo, std::io::Error> {
 		.stdin(Stdio::piped())
 		.stdout(Stdio::piped())
 		.stderr(Stdio::piped())
-		.spawn()
-		.expect("failed to execute process");
+		.spawn();
 
-	let stdin = child.stdin.take().unwrap();
-	let stdout = child.stdout.take().unwrap();
-	let stderr = child.stderr.take().unwrap();
-	let stdio: StdIo = StdIo {stdin, stdout, stderr};
-	Ok(stdio)
+  match child {
+    Ok(c) => {
+        if let (
+          Some(stin), 
+          Some(out), 
+          Some(err)
+        ) = (
+          c.stdin,
+          c.stdout,
+          c.stderr
+        ) {
+          return Ok(StdIo { stdin: stin, stdout: out, stderr: err });
+        } else {
+          return Err(types::MmsError::Except)
+        }
+    },
+    Err(_e) => return Err(types::MmsError::Except)
+  }
 }
