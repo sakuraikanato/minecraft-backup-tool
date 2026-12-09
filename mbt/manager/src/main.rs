@@ -10,12 +10,11 @@
 use tokio::{
 	io::{self, AsyncBufReadExt, AsyncWriteExt, BufReader}, 
 	process::{
-		ChildStderr, ChildStdin, ChildStdout, Command
-	},
-	try_join
+		ChildStdout
+	}
 };
 
-use protocol::types::{ self, MmsError, Request, ResServer, Response, Server, ServerConfig, ServerConfigUpdate, State, StdIo };
+use protocol::types::{ self, MmsError, Request, ResServer, Response, Server };
 
 mod managers;
 mod server_process;
@@ -23,16 +22,18 @@ mod server_process;
 use managers::Manager;
 
 
-use std::{collections::HashMap, fmt::Debug, path::Path, process::Stdio};
+use std::{collections::HashMap};
 use tokio_util::codec::{FramedRead, LinesCodec};
 use futures_util::stream::StreamExt;
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32};
 use std::path::PathBuf;
 
 use interprocess::local_socket::{
     tokio::{prelude::*, Stream},
     GenericNamespaced, GenericFilePath, ListenerOptions,
 };
+
+use crate::server_process::start_subprocess;
 
 
 
@@ -44,10 +45,6 @@ async fn read_line(stdout: ChildStdout) {
 	while let Some(line) = reader.next().await {
 		println!("{:?}", line);
 	}
-}
-
-async fn send<T: Debug>(sender: &Stream, object: &T) {
-	println!("{:?}", object); //テスト
 }
 
 async fn response(mut sender: &Stream, res: &Response) -> types::Result<()> {
@@ -179,8 +176,30 @@ async fn main() -> Result<(), tokio::io::Error> {
 					}
 				};
 			},
-			Request::Start { server_id } {
-				
+			Request::Start { server_id } => {
+				let server = server_list.info(server_id).ok_or(MmsError::Except);
+				match server {
+					Ok(s) => {
+						let stdio = start_subprocess(s);
+						match stdio {
+							Ok(io) => {
+								let res = server_list.update(server_id, types::ServerUpdate::<PathBuf> { io: Some(io), ..Default::default()});
+								if res.is_ok() {
+									let _ = response(sender, &Response::NonItem).await;
+								} else {
+									let _ = response(sender, &Response::gen_error("INTERNAL_ERROR", "サーバーの起動に失敗しました。")).await;
+									
+								}
+							},
+							Err(_) => {
+								let _ = response(sender, &Response::gen_error("INTERNAL_ERROR", "サーバーの起動に失敗しました。")).await;
+							}
+						}
+					},
+					Err(_) => {
+						let _ = response(sender, &Response::gen_error("INTERNAL_ERROR", "サーバーの起動に失敗しました。")).await;
+					}
+				}
 			}
 			_ => {
 				println!("不正、または未実装のコマンドです");

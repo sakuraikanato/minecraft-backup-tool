@@ -6,18 +6,18 @@ use tokio::{
 
 use protocol::types::{self, Server, StdIo};
 
-pub fn start_subprocess(server: Server) -> types::Result<StdIo> {
+pub fn start_subprocess(server: &Server) -> types::Result<StdIo> {
   let config = &server.config;
   let java_path = match &config.java_path {
       Some(v) => v,
       None => &PathBuf::from("java")
     };
-	let mut child = Command::new(java_path)
+	let child = Command::new(java_path)
     .arg(config.max_memory_mb.to_string())
     .arg(config.min_memory_mb.to_string())
 		.args(&config.jvm_args)
     .arg("-jar")
-    .arg(server.path)
+    .arg(&server.path)
     .args(&config.program_args)
 		.stdin(Stdio::piped())
 		.stdout(Stdio::piped())
